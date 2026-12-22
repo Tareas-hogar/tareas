@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tareas del hogar</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#C4B0F7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Tareas">
+  <link rel="apple-touch-icon" href="icono-180.png">
+  <link rel="icon" href="icono-192.png">
+  <link rel="manifest" href="manifest.json">
+  <style>
+    html, body { height: 100%; margin: 0; }
+    body { background: #F0EAFF; overflow: hidden; }
+    #espera { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px;
+      font: 500 17px system-ui, -apple-system, sans-serif; color: #3A3355; }
+    #espera img { width: 96px; border-radius: 22px; }
+    iframe { position: fixed; top: env(safe-area-inset-top); left: 0; width: 100%;
+      height: calc(100% - env(safe-area-inset-top)); border: 0; }
+  </style>
+</head>
+<body>
+  <div id="espera"><img src="icono-192.png" alt="">Abriendo tus tareas...</div>
+  <iframe id="app" title="Tareas del hogar"></iframe>
+  <script>
+    const APP = 'https://script.google.com/macros/s/AKfycbyHPFM3y6dWzaRcm5uHwIK2HbiGy3aDTVSvhlT8rVf3uys0vipT5UW_QaQyHd-snHUl/exec';
+    const marco = document.getElementById('app');
+
+    function abrir() {
+      const nuevo = marco.cloneNode();
+      nuevo.src = APP;
+      document.getElementById('app').replaceWith(nuevo);
+    }
+
+    // Recuerda quién entró en este celular. Solo le responde a la app que está en el marco
+    addEventListener('message', e => {
+      if (!/^https:\/\/[\w-]+\.googleusercontent\.com$/.test(e.origin) || e.source.top !== window) return;
+      const d = e.data || {};
+      try {
+        if (d.hola === 'tareas') e.source.postMessage({ sesion: localStorage.getItem('sesion') || '' }, e.origin);
+        else if (typeof d.sesion === 'string') localStorage.setItem('sesion', d.sesion.slice(0, 300));
+      } catch (err) {}
+    });
+
+    // Al volver después de un rato, recarga para mostrar lo que marcaron los demás
+    let salida = 0;
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) salida = Date.now();
+      else if (salida && Date.now() - salida > 10 * 60 * 1000) abrir();
+    });
+
+    abrir();
+  </script>
+</body>
+</html>
