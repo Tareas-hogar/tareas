@@ -11,6 +11,7 @@
   <link rel="apple-touch-icon" href="icono-180.png">
   <link rel="icon" href="icono-192.png">
   <link rel="manifest" href="manifest.json">
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400..700&display=swap" rel="stylesheet">
   <style>
     html, body { height: 100%; margin: 0; }
     body { background: #F0EAFF; overflow: hidden; }
@@ -19,11 +20,27 @@
     #espera img { width: 96px; border-radius: 22px; }
     iframe { position: fixed; top: env(safe-area-inset-top); left: 0; width: 100%;
       height: calc(100% - env(safe-area-inset-top)); border: 0; }
+
+    /* Ventana para activar las notificaciones */
+    #avisos { width: calc(100% - 40px); max-width: 360px; box-sizing: border-box; padding: 24px 22px 22px; border: 0; border-radius: 22px;
+      background: #fff; color: #3A3355; font: 17px/1.3 Fredoka, system-ui, -apple-system, sans-serif; text-align: center; }
+    #avisos:focus { outline: 0; }
+    #avisos::backdrop { background: rgba(58,51,85,.55); }
+    #avisos .dibujo { font-size: 46px; line-height: 1; }
+    #avisos h2 { margin: 12px 0 8px; font-size: 21px; font-weight: 600; line-height: 1.2; }
+    #avisos p { margin: 0 0 20px; color: #6B6487; }
+    #avisos div:last-child { display: flex; gap: 10px; }
+    #avisos button { flex: 1; min-height: 50px; padding: 8px; border: 0; border-radius: 15px; background: #C4B0F7; box-shadow: 0 4px 0 #9678E0;
+      color: #3A3355; font: inherit; font-weight: 600; }
+    #avisos button.si { background: #fff; box-shadow: inset 0 0 0 2px #9678E0; color: #573C9E; }
+    #avisos button:disabled { opacity: .6; }
+    #avisos button:focus-visible { outline: 3px solid #3A3355; outline-offset: 2px; }
   </style>
 </head>
 <body>
   <div id="espera"><img src="icono-192.png" alt="">Abriendo tus tareas...</div>
   <iframe id="app" title="Tareas del hogar"></iframe>
+  <dialog id="avisos" tabindex="-1"></dialog>
   <script>
     const APP = 'https://script.google.com/macros/s/AKfycbyHPFM3y6dWzaRcm5uHwIK2HbiGy3aDTVSvhlT8rVf3uys0vipT5UW_QaQyHd-snHUl/exec';
     const marco = document.getElementById('app');
@@ -42,7 +59,76 @@
         if (d.hola === 'tareas') e.source.postMessage({ sesion: localStorage.getItem('sesion') || '' }, e.origin);
         else if (typeof d.sesion === 'string') localStorage.setItem('sesion', d.sesion.slice(0, 300));
       } catch (err) {}
+      if (d.avisosDe) { app = { ventana: e.source, origen: e.origin, nombre: String(d.avisosDe), clave: String(d.clave) }; revisarAvisos(d.ver); }
+      if (d.avisosListos) avisosListos(d.avisosListos);
+      if (d.avisosError && ventana.open) mostrar('\u{1F615}', 'No se pudo activar', 'Cierra la app, vuelve a abrirla e intenta otra vez.');
     });
+
+    // NOTIFICACIONES. Esta página pide el permiso y le entrega a la app la dirección de este celular
+    const ventana = document.getElementById('avisos'), iphone = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    const sePuede = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    const guardado = (clave, valor) => { try { return valor === undefined ? localStorage.getItem(clave) : localStorage.setItem(clave, valor); } catch (e) { return null; } };
+    let app = null, direccion = '';
+    const registro = sePuede ? navigator.serviceWorker.register('sw.js').catch(() => null) : null;
+
+    function mostrar(dibujo, titulo, texto, botones = [['Listo', '', () => ventana.close()]]) {
+      const poner = (etiqueta, contenido, clase = '') => { const e = document.createElement(etiqueta); e.className = clase; e.append(...[].concat(contenido)); return e; };
+      ventana.replaceChildren(poner('div', dibujo, 'dibujo'), poner('h2', titulo), poner('p', texto),
+        poner('div', botones.map(([nombre, clase, accion]) => { const b = poner('button', nombre, clase); b.onclick = accion; return b; })));
+      if (!ventana.open) ventana.showModal();
+      ventana.focus(); // para que ningún botón parezca ya escogido
+    }
+
+    function revisarAvisos(ver) {
+      if (!sePuede) return ver && mostrar('\u{1F514}', 'Todavía no se puede aquí', iphone
+        ? 'En iPhone, abre la app desde su ícono en la pantalla de inicio. También necesitas iOS 16.4 o más nuevo.' : 'Este navegador no recibe notificaciones. Prueba con Chrome.');
+      if (Notification.permission === 'denied') return ver && mostrar('\u{1F515}', 'Están bloqueadas en este celular', iphone
+        ? 'Ve a Configuración, Notificaciones, Tareas, y permite las notificaciones.' : 'Mantén presionado el ícono de la app, toca la información y permite las notificaciones.');
+      if (Notification.permission === 'granted') {
+        if (ver) mostrar('\u{1F514}', 'Ya están activadas', 'Este celular recibe los avisos de ' + app.nombre + '.');
+        return inscribir().catch(() => {});
+      }
+      if (ver || !guardado('avisosDespues')) mostrar('\u{1F514}', '¿Activar las notificaciones?',
+        'Te avisamos si falta alguien para una tarea, si te escriben o si te piden un favor.',
+        [['Ahora no', 'si', () => { guardado('avisosDespues', '1'); ventana.close(); }], ['Activar', '', activar]]);
+    }
+
+    async function activar() {
+      ventana.querySelectorAll('button').forEach(b => b.disabled = true);
+      try {
+        // Va primero: el celular solo lo permite justo al tocar el botón
+        const permiso = await Notification.requestPermission();
+        guardado('avisosDespues', '1');
+        if (permiso !== 'granted') return mostrar('\u{1F515}', 'Quedaron apagadas', 'Las puedes activar después: toca tu nombre arriba y luego Notificaciones.');
+        mostrar('\u{23F3}', 'Activando...', 'Un momento.', []);
+        await inscribir(true);
+      } catch (e) {
+        mostrar('\u{1F615}', 'No se pudo activar', 'Cierra la app, vuelve a abrirla e intenta otra vez.');
+      }
+    }
+
+    async function inscribir(siempre) {
+      if (!await registro) throw new Error('sin registro');
+      const r = await navigator.serviceWorker.ready, texto = app.clave.replace(/-/g, '+').replace(/_/g, '/');
+      const clave = Uint8Array.from(atob(texto + '='.repeat((4 - texto.length % 4) % 4)), c => c.charCodeAt(0));
+      let s = await r.pushManager.getSubscription();
+      const anterior = s && s.options.applicationServerKey && new Uint8Array(s.options.applicationServerKey);
+      if (anterior && anterior.join() !== clave.join()) { await s.unsubscribe(); s = null; }
+      if (!s) s = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: clave });
+      const { endpoint, keys } = s.toJSON(), sin = t => t.replace(/=+$/, '');
+      direccion = endpoint;
+      // Solo se vuelve a guardar si cambió el perfil o la dirección
+      if (siempre || guardado('avisosDe') !== app.nombre + '|' + endpoint)
+        app.ventana.postMessage({ celular: { direccion: endpoint, clave: sin(keys.p256dh), secreto: sin(keys.auth) } }, app.origen);
+    }
+
+    function avisosListos(nombre) {
+      guardado('avisosDe', nombre + '|' + direccion);
+      if (ventana.open) mostrar('\u{1F389}', '¡Listo!', 'Te acabamos de enviar una de prueba. Puede tardar unos segundos.');
+    }
+
+    // Al tocar una notificación con la app abierta
+    if (sePuede) navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'actualizar') abrir(); });
 
     // Al volver después de un rato, recarga para mostrar lo que marcaron los demás
     let salida = 0;
