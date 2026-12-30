@@ -1,6 +1,6 @@
 {
-  "name": "Tareas del hogar",
-  "short_name": "Tareas",
+  "name": "Hogar",
+  "short_name": "Hogar",
   "lang": "es",
   "start_url": "./",
   "scope": "./",

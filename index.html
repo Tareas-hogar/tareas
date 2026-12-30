@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Tareas del hogar</title>
+  <title>Hogar</title>
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#C4B0F7">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Tareas">
+  <meta name="apple-mobile-web-app-title" content="Hogar">
   <link rel="apple-touch-icon" href="icono-180.png">
   <link rel="icon" href="icono-192.png">
   <link rel="manifest" href="manifest.json">
@@ -38,8 +38,8 @@
   </style>
 </head>
 <body>
-  <div id="espera"><img src="icono-192.png" alt="">Abriendo tus tareas...</div>
-  <iframe id="app" title="Tareas del hogar"></iframe>
+  <div id="espera"><img src="icono-192.png" alt="">Abriendo...</div>
+  <iframe id="app" title="Hogar"></iframe>
   <dialog id="avisos" tabindex="-1"></dialog>
   <script>
     const APP = 'https://script.google.com/macros/s/AKfycbyHPFM3y6dWzaRcm5uHwIK2HbiGy3aDTVSvhlT8rVf3uys0vipT5UW_QaQyHd-snHUl/exec';
@@ -88,7 +88,7 @@
       if (!sePuede) return ver && mostrar('\u{1F514}', 'Todavía no se puede aquí', iphone
         ? 'En iPhone, abre la app desde su ícono en la pantalla de inicio. También necesitas iOS 16.4 o más nuevo.' : 'Este navegador no recibe notificaciones. Prueba con Chrome.');
       if (Notification.permission === 'denied') return ver && mostrar('\u{1F515}', 'Están bloqueadas en este celular', iphone
-        ? 'Ve a Configuración, Notificaciones, Tareas, y permite las notificaciones.' : 'Mantén presionado el ícono de la app, toca la información y permite las notificaciones.');
+        ? 'Ve a Configuración, Notificaciones, busca el ícono de la casita y permite las notificaciones.' : 'Mantén presionado el ícono de la app, toca la información y permite las notificaciones.');
       if (Notification.permission === 'granted') {
         if (ver) mostrar('\u{1F514}', 'Ya están activadas', 'Este celular recibe los avisos de ' + app.nombre + '.');
         return inscribir().catch(() => {});

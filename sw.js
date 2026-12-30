@@ -5,7 +5,7 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data.json(); } catch (err) {}
-  e.waitUntil(self.registration.showNotification(d.titulo || 'Tareas del hogar',
+  e.waitUntil(self.registration.showNotification(d.titulo || 'Hogar',
     { body: d.texto || 'Abre la app para ver qué hay de nuevo.', icon: 'icono-192.png', lang: 'es' }));
 });
 
